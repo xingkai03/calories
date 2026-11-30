@@ -749,4 +749,11 @@ export const SV: Record<string, string> = {
   'Cooked/raw {ratio}': 'Tillagad/rå {ratio}',
   '{amount} raw': '{amount} rå',
   'Invalid cooked/raw weight ratio: only a cooked food has one.': 'Ogiltigt förhållande tillagad/rå: bara tillagade livsmedel har ett.',
+  'Reset carry to 0': 'Nollställ överföringen',
+  'Reset the running calorie balance to 0 from today? You can do this once a month.': 'Nollställa det löpande kalorisaldot från och med i dag? Det går en gång i månaden.',
+  'Reset today. Next reset from {date}.': 'Nollställt i dag. Nästa nollställning från {date}.',
+  'Next reset from {date}.': 'Nästa nollställning från {date}.',
+  'The carry was reset to 0 on this day.': 'Överföringen nollställdes den här dagen.',
+  'The carry can be reset once a month.': 'Överföringen kan nollställas en gång i månaden.',
+  'the carry reset': 'nollställningen av överföringen',
 };

@@ -324,3 +324,15 @@ test('a save reads back only the new revision, not the whole journal', async () 
   assert.equal(synced.pending, false);
   assert.deepEqual(synced.data.entries, [meal('later')]);
 });
+
+test('carry resets are kept, validated and merged like other journal records', () => {
+  const base = emptyData();
+  const reset = { ...base, carryResets: ['2026-10-31', '2026-11-30'] };
+  assert.deepEqual(normalizeData(reset).carryResets, ['2026-10-31', '2026-11-30']);
+  assert.equal('carryResets' in normalizeData(base), false, 'older journals stay unchanged');
+  assert.throws(() => normalizeData({ ...base, carryResets: ['2026-11-30', '2026-10-31'] }), /carry resets/);
+  assert.throws(() => normalizeData({ ...base, carryResets: ['2026-11-31'] }), /date/);
+  const withFood = { ...base, entries: [manualMealEntry({ id: 'm1', date: '2026-11-30', meal: 'Lunch', name: 'Soup', protein: 10, carbs: 10, fat: 1, fiber: 0 })] };
+  assert.deepEqual(mergeJournals(base, reset, withFood).carryResets, reset.carryResets, 'a reset on one device merges with food logged on another');
+  assert.throws(() => mergeJournals(base, reset, { ...base, carryResets: ['2026-11-29'] }), JournalConflictError);
+});

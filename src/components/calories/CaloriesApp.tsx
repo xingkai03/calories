@@ -3,7 +3,7 @@ import { emptyData, isCalendarDate, foodListPreferences, settingsForDay, todayIS
 import { createClient, isRecoverableNetworkError, type JournalSnapshot } from '../../lib/calories/client';
 import { effectiveBurned, emptyGarminSnapshot, type GarminSnapshot } from '../../lib/calories/garmin';
 import { DAILY_PROTEIN_GRAMS } from '../../lib/calories/nutrition';
-import { calorieLedger, carryBefore } from '../../lib/calories/budget';
+import { calorieLedger, carryBefore, canResetCarry, carryResetUsed, nextCarryReset, resetCarry } from '../../lib/calories/budget';
 import { rankFoods } from '../../lib/calories/food-order';
 import { FoodBankView, FoodBankEditor, FoodBankConsume } from './FoodBank';
 import { addPreparedPortions, consumeFoodBankPortion, removeJournalEntry } from '../../lib/calories/food-bank';
@@ -443,6 +443,12 @@ export default function CaloriesApp({ clientOverride }: { clientOverride?: Retur
     } finally { undoing.current = false; }
   }
 
+  /** Sets the running calorie balance back to 0 from today; allowed once per calendar month. */
+  async function resetCarryToday() {
+    if (!window.confirm(t('Reset the running calorie balance to 0 from today? You can do this once a month.'))) return;
+    if (!(await updateData(current => resetCarry(current, currentDay)))) setSaveError(lastLocalError.current);
+  }
+
   async function removeEntry(id: string) {
     await updateWithUndo('delete-entry', id, current => removeJournalEntry(current, id), before => {
       const entry = before.entries.find(item => item.id === id);
@@ -570,6 +576,7 @@ export default function CaloriesApp({ clientOverride }: { clientOverride?: Retur
   const ledger = useMemo(() => calorieLedger(data, garmin.days, currentDay), [data, garmin.days, currentDay]);
   const carryIn = carryBefore(date, ledger);
   const carryIsProvisional = Boolean(ledger.provisional && date > ledger.provisional.date);
+  const carryReset = { available: canResetCarry(data, currentDay), usedOn: carryResetUsed(data, currentDay), next: nextCarryReset(currentDay) };
   const foodList = foodListPreferences(data);
   const ranked = useMemo(() => rankFoods(data.foods, data.entries, currentDay, foodList), [data.foods, data.entries, currentDay, foodList.window, foodList.sort]);
   const sortedFoods = ranked.foods;
@@ -621,7 +628,7 @@ export default function CaloriesApp({ clientOverride }: { clientOverride?: Retur
 
       <main className="cal-main">
         <DraftRecovery onResume={resumeFormDraft} notice={recoveryNotice}/>
-        {view === 'journal' && <JournalView date={date} currentDay={currentDay} dayEntries={dayEntries} targets={targets} burned={burned} ledger={ledger} carryIn={carryIn} carryIsProvisional={carryIsProvisional} garmin={garmin} garminLoading={garminLoading} garminLoadError={garminLoadError} libraryIds={libraryIds} onOpenDay={openDay} onModal={setModal} onRemoveEntry={removeEntry}/>}
+        {view === 'journal' && <JournalView date={date} currentDay={currentDay} dayEntries={dayEntries} targets={targets} burned={burned} ledger={ledger} carryIn={carryIn} carryIsProvisional={carryIsProvisional} carryReset={carryReset} onResetCarry={resetCarryToday} garmin={garmin} garminLoading={garminLoading} garminLoadError={garminLoadError} libraryIds={libraryIds} onOpenDay={openDay} onModal={setModal} onRemoveEntry={removeEntry}/>}
 
         {view === 'bank' && <>
           <h1 className="cal-sr-only">{t('Food bank')}</h1>

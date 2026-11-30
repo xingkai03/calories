@@ -749,4 +749,11 @@ export const DE: Record<string, string> = {
   'Cooked/raw {ratio}': 'Gekocht/roh {ratio}',
   '{amount} raw': '{amount} roh',
   'Invalid cooked/raw weight ratio: only a cooked food has one.': 'Ungültiges Verhältnis gekocht/roh: Nur gekochte Lebensmittel haben eines.',
+  'Reset carry to 0': 'Übertrag auf 0 setzen',
+  'Reset the running calorie balance to 0 from today? You can do this once a month.': 'Die laufende Kalorienbilanz ab heute auf 0 setzen? Das geht einmal im Monat.',
+  'Reset today. Next reset from {date}.': 'Heute zurückgesetzt. Nächstes Zurücksetzen ab {date}.',
+  'Next reset from {date}.': 'Nächstes Zurücksetzen ab {date}.',
+  'The carry was reset to 0 on this day.': 'An diesem Tag wurde der Übertrag auf 0 gesetzt.',
+  'The carry can be reset once a month.': 'Der Übertrag kann einmal im Monat zurückgesetzt werden.',
+  'the carry reset': 'das Zurücksetzen des Übertrags',
 };

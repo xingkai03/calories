@@ -33,8 +33,9 @@ export const DEFAULT_FOOD_LIST: FoodListPreferences = { window: 7, sort: 'freque
 export const LANGUAGE_CODES = ['en', 'zh-CN', 'de', 'sv'] as const;
 export type LanguageCode = (typeof LANGUAGE_CODES)[number];
 export interface Preferences { foodList: FoodListPreferences; language?: LanguageCode }
-/** Preferences are optional so journals saved before they existed stay byte-for-byte identical. */
-export interface TrackerData { version: 2; foods: Food[]; entries: Entry[]; foodBank: BankPortion[]; days: Record<string, DaySettings>; defaults: DaySettings; preferences?: Preferences }
+/** Preferences are optional so journals saved before they existed stay byte-for-byte identical.
+ * carryResets lists the days, oldest first, on which the running calorie balance was reset to 0. */
+export interface TrackerData { version: 2; foods: Food[]; entries: Entry[]; foodBank: BankPortion[]; days: Record<string, DaySettings>; defaults: DaySettings; preferences?: Preferences; carryResets?: string[] }
 
 /** This journal uses 4/4/9; fibre is tracked separately and excluded by preference.
  * Keep full precision for portion calculations; round only when displaying. */
@@ -189,6 +190,12 @@ function preferences(raw: unknown): Preferences {
   return { foodList: { window: foodList.window as FoodWindow, sort: foodList.sort as FoodSort }, ...(language !== undefined ? { language: language as LanguageCode } : {}) };
 }
 export function foodListPreferences(data: TrackerData): FoodListPreferences { return data.preferences?.foodList ?? DEFAULT_FOOD_LIST; }
+function carryResets(raw: unknown): string[] {
+  if (!Array.isArray(raw) || raw.length > 1000) throw new Error('Invalid carry resets.');
+  const dates = Array.from(raw as unknown[]).map(date);
+  if (dates.some((day, index) => index > 0 && day <= dates[index - 1])) throw new Error('Invalid carry resets.');
+  return dates;
+}
 
 /** Nutrition is the total for the eaten meal; no food-library record or portion scaling. */
 export function manualMealEntry(input: ManualMealInput): Entry {
@@ -249,5 +256,5 @@ export function normalizeData(raw: unknown): TrackerData {
   });
   const days: Record<string, DaySettings> = {};
   for (const [key, value] of Object.entries(record(v.days))) days[date(key)] = settings(value);
-  return { version: 2, foods, entries, foodBank, days, defaults: settings(v.defaults), ...(v.preferences !== undefined ? { preferences: preferences(v.preferences) } : {}) };
+  return { version: 2, foods, entries, foodBank, days, defaults: settings(v.defaults), ...(v.preferences !== undefined ? { preferences: preferences(v.preferences) } : {}), ...(v.carryResets !== undefined ? { carryResets: carryResets(v.carryResets) } : {}) };
 }

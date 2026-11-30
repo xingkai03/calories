@@ -746,4 +746,11 @@ export const ZH_CN: Record<string, string> = {
   'Cooked/raw {ratio}': '熟/生 {ratio}',
   '{amount} raw': '{amount}（生）',
   'Invalid cooked/raw weight ratio: only a cooked food has one.': '熟/生重量比无效：只有熟食才有此比例。',
+  'Reset carry to 0': '结转清零',
+  'Reset the running calorie balance to 0 from today? You can do this once a month.': '从今天起将累计热量结余清零？每月只能清零一次。',
+  'Reset today. Next reset from {date}.': '今天已清零。下次可从 {date} 起清零。',
+  'Next reset from {date}.': '下次可从 {date} 起清零。',
+  'The carry was reset to 0 on this day.': '这一天结转已清零。',
+  'The carry can be reset once a month.': '结转每月只能清零一次。',
+  'the carry reset': '结转清零',
 };

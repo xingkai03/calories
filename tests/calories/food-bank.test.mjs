@@ -231,7 +231,7 @@ test('unconsumed preparation contributes no daily nutrients, recent food use, or
   const withBank = { ...initial, foodBank: prepare(3) };
   assert.deepEqual(dayTotals(withBank.entries), dayTotals(initial.entries));
   assert.deepEqual(rankFoods(withBank.foods, withBank.entries, '2026-10-15', FOURTEEN_DAYS).foods, rankFoods(initial.foods, initial.entries, '2026-10-15', FOURTEEN_DAYS).foods);
-  assert.deepEqual(calorieLedger(withBank, [], '2026-10-15'), { days: {}, completed: [] });
+  assert.deepEqual(calorieLedger(withBank, [], '2026-10-15'), { days: {}, completed: [], resets: [] });
   assert.deepEqual(withBank.days, {});
   const consumed = consumeFoodBankPortion(withBank, withBank.foodBank[0].id, '2026-10-14', 'Lunch');
   assert.equal(dayTotals(consumed.entries).calories, 270.5);

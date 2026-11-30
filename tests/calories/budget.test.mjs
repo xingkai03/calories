@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CARRY_SPREAD_DAYS, MAX_DAILY_CARRY_CUT, MAX_DAILY_DEFICIT, carryStep, adjustedBudget, calorieLedger, carryBefore, outstandingAfter } from '../../src/lib/calories/budget.ts';
+import { CARRY_SPREAD_DAYS, MAX_DAILY_CARRY_CUT, MAX_DAILY_DEFICIT, carryStep, adjustedBudget, calorieLedger, carryBefore, outstandingAfter, canResetCarry, carryResetUsed, resetCarry, nextCarryReset } from '../../src/lib/calories/budget.ts';
 import { emptyData, manualMealEntry } from '../../src/lib/calories/model.ts';
 import { effectiveBurned } from '../../src/lib/calories/garmin.ts';
 
@@ -375,4 +375,39 @@ test('waiting debt keeps draining on unlogged days, and surplus days pay it off'
   close(carryBefore('2026-10-03', undereating), -500);
   close(carryBefore('2026-10-13', undereating), -500, 'remaining debt still at most 500 a day');
   close(carryBefore('2026-10-14', undereating), 0, '5500 left after day 2 takes 11 days of 500');
+});
+
+test('a carry reset starts the running balance again from 0 on that day', () => {
+  // Day 1 eats 7000 over: 500 a day is taken for 14 days. Reset on day 4.
+  const entries = [meal('2026-10-01', 1840 + 7000), meal('2026-10-02', 1340), meal('2026-10-03', 1340), meal('2026-10-04', 1840 + 700), meal('2026-10-05', 1740)];
+  const before = calorieLedger(dataWith(entries, kai), [], '2026-10-30');
+  close(before.days['2026-10-04'].carryIn, -500);
+  const reset = resetCarry(dataWith(entries, kai), '2026-10-04');
+  assert.deepEqual(reset.carryResets, ['2026-10-04']);
+  const ledger = calorieLedger(reset, [], '2026-10-30');
+  close(ledger.days['2026-10-03'].carryIn, -500, 'days before the reset keep their history');
+  close(ledger.days['2026-10-03'].balance, before.days['2026-10-03'].balance);
+  close(ledger.days['2026-10-04'].carryIn, 0, 'the reset day gets nothing from earlier days');
+  close(ledger.days['2026-10-04'].difference, -700);
+  close(ledger.days['2026-10-04'].balance, -700, 'only the reset day itself is still to carry');
+  close(ledger.days['2026-10-05'].carryIn, -100, 'later days only carry days from the reset on');
+  close(ledger.days['2026-10-05'].difference, 0);
+  close(carryBefore('2026-10-11', ledger), -100);
+  close(carryBefore('2026-10-12', ledger), 0);
+  close(outstandingAfter('2026-10-11', ledger), 0);
+  assert.equal(carryStep('2026-10-20', ledger).backlog, 0, 'no waiting debt survives the reset');
+});
+
+test('the carry can be reset once per calendar month', () => {
+  const data = dataWith([meal('2026-11-20', 3000)], kai);
+  assert.equal(canResetCarry(data, '2026-11-30'), true);
+  const once = resetCarry(data, '2026-11-30');
+  assert.equal(carryResetUsed(once, '2026-11-30'), '2026-11-30');
+  assert.equal(canResetCarry(once, '2026-11-30'), false);
+  assert.throws(() => resetCarry(once, '2026-11-30'), /once a month/);
+  assert.equal(carryResetUsed(once, '2026-12-01'), undefined);
+  assert.equal(canResetCarry(once, '2026-12-01'), true, 'available again next month');
+  assert.deepEqual(resetCarry(once, '2026-12-01').carryResets, ['2026-11-30', '2026-12-01']);
+  assert.equal(nextCarryReset('2026-11-30'), '2026-12-01');
+  assert.equal(nextCarryReset('2026-12-05'), '2027-01-01');
 });

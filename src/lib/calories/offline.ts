@@ -133,8 +133,9 @@ export function mergeJournals(baseRaw: TrackerData, localRaw: TrackerData, remot
   }
   const defaults = choose(base.defaults, local.defaults, remote.defaults, 'the default targets', uncertain.map(data => data.defaults));
   const preferences = choose(base.preferences, local.preferences, remote.preferences, 'the app settings', uncertain.map(data => data.preferences));
+  const carryResets = choose(base.carryResets, local.carryResets, remote.carryResets, 'the carry reset', uncertain.map(data => data.carryResets));
   try {
-    return normalizeData({ version: 2, foods: keyed(base.foods, local.foods, remote.foods, 'the same library food', uncertain.map(data => data.foods)), ...inventory(base, local, remote, uncertain), days, defaults, ...(preferences ? { preferences } : {}) });
+    return normalizeData({ version: 2, foods: keyed(base.foods, local.foods, remote.foods, 'the same library food', uncertain.map(data => data.foods)), ...inventory(base, local, remote, uncertain), days, defaults, ...(preferences ? { preferences } : {}), ...(carryResets ? { carryResets } : {}) });
   } catch (error) {
     if (error instanceof JournalConflictError) throw error;
     throw new JournalConflictError('overlapping journal or food-bank records');

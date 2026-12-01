@@ -336,3 +336,32 @@ test('carry resets are kept, validated and merged like other journal records', (
   assert.deepEqual(mergeJournals(base, reset, withFood).carryResets, reset.carryResets, 'a reset on one device merges with food logged on another');
   assert.throws(() => mergeJournals(base, reset, { ...base, carryResets: ['2026-11-29'] }), JournalConflictError);
 });
+
+test('a copy cached by an older app version is downloaded again, so fields it dropped come back and are never overwritten', async () => {
+  // The cloud has a reset, but this device's copy was read by an app version that did not know carryResets
+  // and kept the same revision without it.
+  const cloud = { ...emptyData(), entries: [meal('a')], carryResets: ['2026-10-15'] };
+  const h = harness(cloud); await open(h);
+  const cacheKey = journalCacheKey(url, owner);
+  const stale = JSON.parse(h.local.getItem(cacheKey));
+  const strip = ({ carryResets, ...data }) => data;
+  delete stale.baseline.schema; stale.baseline.data = strip(stale.baseline.data); stale.working = strip(stale.working);
+  h.local.setItem(cacheKey, JSON.stringify(stale));
+  const reopened = h.reload(); assert.equal(await reopened.restoreSession(), true);
+  const reads = h.state.reads;
+  const snapshot = await reopened.openJournal();
+  assert.equal(h.state.reads, reads + 1, 'the whole journal is read again');
+  assert.deepEqual(snapshot.data.carryResets, ['2026-10-15']);
+  assert.equal(JSON.parse(h.local.getItem(cacheKey)).baseline.schema, 2);
+
+  // A local edit made on a stale copy merges with the cloud instead of writing over it.
+  h.local.setItem(cacheKey, JSON.stringify(stale));
+  const editing = h.reload(); assert.equal(await editing.restoreSession(), true);
+  const local = await editing.getJournalSnapshot();
+  assert.equal(local.data.carryResets, undefined);
+  await editing.stageJournal(append(local.data, meal('b')), local.localVersion);
+  const synced = await editing.syncJournal();
+  assert.deepEqual(synced.data.carryResets, ['2026-10-15']);
+  assert.deepEqual(h.state.data.carryResets, ['2026-10-15']);
+  assert.deepEqual(h.state.data.entries.map(entry => entry.id).sort(), ['a', 'b']);
+});

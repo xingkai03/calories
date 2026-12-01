@@ -7,12 +7,17 @@ export interface JournalSnapshot {
   conflict: string | null;
   localVersion: string;
 }
+/** Bumped whenever the journal gains a field. A cached copy read by an older app version may lack fields that
+ * version dropped (it keeps only the fields it knew), so it is downloaded again rather than trusted by revision.
+ * 2: carryResets. */
+export const JOURNAL_SCHEMA = 2;
 export interface JournalCache {
   format: 1;
   project: string;
   owner: string;
   verifiedDeadline: number;
-  baseline: { data: TrackerData; revision: number | null };
+  /** schema is the JOURNAL_SCHEMA of the app that read this copy from the cloud; absent before schemas existed. */
+  baseline: { data: TrackerData; revision: number | null; schema?: number };
   working: TrackerData;
   localVersion: string;
   conflict: string | null;
@@ -151,7 +156,7 @@ export function normalizeJournalCache(raw: unknown, project: string, owner: stri
   if (value.attempted && (!Array.isArray(value.attempted) || value.attempted.length > 20 || value.attempted.some(attempt => !attempt || !validRevision(attempt.revision)))) throw new Error('The local journal could not be read.');
   return {
     format: 1, project, owner, verifiedDeadline: value.verifiedDeadline,
-    baseline: { data: normalizeData(value.baseline.data), revision: value.baseline.revision },
+    baseline: { data: normalizeData(value.baseline.data), revision: value.baseline.revision, ...(Number.isSafeInteger(value.baseline.schema) ? { schema: value.baseline.schema } : {}) },
     working: normalizeData(value.working), localVersion: value.localVersion, conflict: value.conflict,
     ...(value.attempted ? { attempted: value.attempted.map(attempt => ({ data: normalizeData(attempt.data), revision: attempt.revision })) } : {}),
   };

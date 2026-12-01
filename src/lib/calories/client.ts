@@ -5,7 +5,7 @@ import { normalizeFoodPhotoDraft, normalizeFoodPhotoRequest, type FoodPhotoDraft
 import { normalizeMealPhotoDraft, normalizeMealPhotoRequest, type MealPhotoDraft, type MealPhotoRequest } from './meal-photos.ts';
 import { withMealPhotoDeadline } from './meal-photo-deadline.ts';
 import { browserJournalStore, storageJournalStore, type JournalStore, type StorageLike } from './journal-store.ts';
-import { JournalConflictError, RecoverableNetworkError, isRecoverableNetworkError, journalCacheKey, journalEqual, mergeJournals, normalizeJournalCache, withJournalLock, type JournalCache, type JournalSnapshot } from './offline.ts';
+import { JournalConflictError, RecoverableNetworkError, isRecoverableNetworkError, journalCacheKey, journalEqual, mergeJournals, normalizeJournalCache, withJournalLock, JOURNAL_SCHEMA, type JournalCache, type JournalSnapshot } from './offline.ts';
 export { isRecoverableNetworkError } from './offline.ts';
 export type { JournalSnapshot } from './offline.ts';
 
@@ -254,7 +254,7 @@ export function createClient(options: ClientOptions = {}) {
   }
   /** The saved journal. When `known` is the copy this device last read or wrote, only the revision
    * is fetched first, and the journal itself is downloaded only if another device has saved since. */
-  async function readCloudJournal(known?: { data: TrackerData; revision: number | null }): Promise<{ data: TrackerData; revision: number | null }> {
+  async function readCloudJournal(known?: JournalCache['baseline']): Promise<JournalCache['baseline']> {
     const current = await ensureSession();
     const access = await authenticated('/rest/v1/rpc/calories_access_allowed', { method: 'POST', body: '{}' });
     if (!access.ok) {
@@ -264,13 +264,14 @@ export function createClient(options: ClientOptions = {}) {
     }
     if (await readStorageJson(access) !== true) { clearSession(); throw new Error('This account does not have access, or its 30-day session has expired. Sign in again with an approved account.'); }
     const row = `/rest/v1/calories_state?user_id=eq.${encodeURIComponent(current.userId)}`;
-    if (known?.revision) {
+    // A copy read by an older app version may have dropped newer fields, so only a current one is trusted by revision.
+    if (known?.revision && known.schema === JOURNAL_SCHEMA) {
       const rows = await storageRows(await authenticated(`${row}&select=revision`));
       if (rows.length && rows[0].revision === known.revision) return known;
     }
     const rows = await storageRows(await authenticated(`${row}&select=data,revision`));
-    if (!rows.length) return { data: emptyData(), revision: null };
-    return { data: normalizeData(rows[0].data), revision: rows[0].revision };
+    if (!rows.length) return { data: emptyData(), revision: null, schema: JOURNAL_SCHEMA };
+    return { data: normalizeData(rows[0].data), revision: rows[0].revision, schema: JOURNAL_SCHEMA };
   }
   async function syncJournal(): Promise<JournalSnapshot> {
     if (journalSync) return journalSync;
@@ -284,7 +285,7 @@ export function createClient(options: ClientOptions = {}) {
           const known = await cacheFor(journalSession());
           // With only plain local edits on top of the last saved copy, write first: the conditional
           // write matches no row if another device saved since, and the next pass reads and merges.
-          const writeFirst = pass === 0 && known !== null && !known.conflict && !known.attempted?.length && known.baseline.revision !== null && !journalEqual(known.working, known.baseline.data);
+          const writeFirst = pass === 0 && known !== null && !known.conflict && !known.attempted?.length && known.baseline.revision !== null && known.baseline.schema === JOURNAL_SCHEMA && !journalEqual(known.working, known.baseline.data);
           const cloud = writeFirst ? known.baseline : await readCloudJournal(known?.baseline);
           assertJournalSession(owner, deadline, generation);
           if (!writeFirst) journalOffline = false;
@@ -323,7 +324,7 @@ export function createClient(options: ClientOptions = {}) {
               cache.attempted = [...attempted, { data: working, revision: cloud.revision }];
             } else delete cache.attempted;
             // An unchanged cache needs no rewrite.
-            cache = !write && previous && previous.verifiedDeadline === deadline && !previous.conflict && !previous.attempted?.length && previous.baseline.revision === cloud.revision && journalEqual(previous.baseline.data, cloud.data) && journalEqual(previous.working, working)
+            cache = !write && previous && previous.verifiedDeadline === deadline && !previous.conflict && !previous.attempted?.length && previous.baseline.revision === cloud.revision && previous.baseline.schema === cloud.schema && journalEqual(previous.baseline.data, cloud.data) && journalEqual(previous.working, working)
               ? previous : await putJournal(cache, owner, deadline, generation);
             return { cache, write };
           });
@@ -346,7 +347,7 @@ export function createClient(options: ClientOptions = {}) {
           const saved = await withJournalLock(`calories-journal-local:${scope}`, async () => {
             const latest = await cacheFor(journalSession());
             if (!latest) throw new Error('The local journal is no longer available. Sign in again.');
-            const next = { ...latest, baseline: { data: staged.cache.working, revision: savedRevision }, conflict: null };
+            const next = { ...latest, baseline: { data: staged.cache.working, revision: savedRevision, schema: JOURNAL_SCHEMA }, conflict: null };
             delete next.attempted;
             return putJournal(next, owner, deadline, generation);
           });
